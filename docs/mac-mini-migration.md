@@ -75,7 +75,6 @@ The Mini is already always on and runs Hermes. A VPS was considered and rejected
 | ad-metrics | `~/.local/share/ad-metrics` and launchd `com.bradhess.ad-metrics-host` | Move with the host |
 | Receivables refresh | launchd `com.bradhess.nanoclaw-receivables-refresh` (runs `scripts/ops/receivables-refresh.mjs`) | Move with the host. **The script is untracked** in the live checkout (added 2026-11-09, along with its `.test.mjs` and `.md`), so a fresh clone won't have it. Commit it first, or copy `scripts/ops/` across. |
 | Other untracked files in the live checkout | `git status --ignored` in the live checkout | Review before the clone. Anything the host or a launchd job runs must be committed or copied. |
-| NotebookLM | `~/.notebooklm-mcp-cli` | Copy, or sign in again on the Mini |
 | Builder worktrees | `~/Documents/GitHub/builder-worktrees`, `p22-recruiting-website` | Clone from remotes |
 | Mount allowlist | `~/.config/nanoclaw/mount-allowlist.json` | Copy. Paths stay the same because the user and layout are the same. |
 | Status bar | `com.nanoclaw.statusbar` | Already on the Mini |
