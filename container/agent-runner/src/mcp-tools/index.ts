@@ -13,6 +13,7 @@ import './canvas.js';
 import './rooms.js';
 import './gemini.js';
 import './media.js';
+import './colab.js';
 // Module barrel — loads registration modules, including the singular mailbox slot.
 import '../modules/index.js';
 import { getAgentMailbox, readMailboxContext } from '../mailbox/index.js';
