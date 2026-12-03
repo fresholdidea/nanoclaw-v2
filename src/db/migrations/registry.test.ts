@@ -102,6 +102,26 @@ describe('module migration registry', () => {
 });
 
 describe('migration runner modes and hooks', () => {
+  it.each(['agent-group-architecture', 'pending-question-body'])(
+    'applies the other version-26 migration after %s',
+    async (alreadyApplied) => {
+      const registry = await freshRegistry();
+      const db = await freshTestDb();
+      const both = ['agent-group-architecture', 'pending-question-body'];
+      const pending = both.find((name) => name !== alreadyApplied);
+      const beforeMerge = registry.migrations.filter((migration) => migration.name !== pending);
+
+      await registry.runMigrations(db, beforeMerge);
+      await registry.runMigrations(db);
+      await registry.runMigrations(db);
+
+      expect(await db.all('SELECT tier, reports_to, role, persona FROM agent_groups')).toEqual([]);
+      expect(await db.all('SELECT question FROM pending_questions')).toEqual([]);
+      const applied = await db.all<{ name: string }>('SELECT name FROM schema_version WHERE name IN (?, ?)', ...both);
+      expect(applied.map(({ name }) => name).sort()).toEqual(both);
+    },
+  );
+
   it('validate mode performs no bootstrap DDL on an empty database', async () => {
     const registry = await freshRegistry();
     const db = await freshTestDb();

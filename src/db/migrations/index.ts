@@ -26,6 +26,7 @@ import { migration022 } from './022-messaging-group-detached.js';
 import { migration023 } from './023-approvals-instance.js';
 import { migration024 } from './024-host-coordination.js';
 import { migration025 } from './025-container-config-speed.js';
+import { migration026 as migration026PendingQuestionBody } from './026-pending-question-body.js';
 // Local (fork) migrations. Identity is the `name`; never rename one (the live DB
 // has them applied by name, and a new name re-runs ADD COLUMN and crash-loops
 // initDb). Appended after upstream's entries; `version:` is only an ordering hint.
@@ -101,6 +102,7 @@ export const migrations: Migration[] = [
   migration023,
   migration024,
   migration025,
+  migration026PendingQuestionBody,
   migration020ProviderTooling,
   migration021ProviderChain,
   migration024WiringThreadFilter,

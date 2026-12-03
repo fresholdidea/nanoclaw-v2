@@ -38,6 +38,8 @@ vi.mock('./container-runner.js', () => {
     // No pending adoptions in these tests: live iff registered.
     isSessionRuntimeLive: vi.fn((sessionId: string) => isContainerRunning(sessionId)),
     wakeContainer: vi.fn().mockResolvedValue(true),
+    retryPendingAdoptions: vi.fn(),
+    stopOrphanedSessions: vi.fn(),
     killContainer: vi.fn(),
   };
 });
@@ -112,6 +114,9 @@ async function runSweepTick(): Promise<void> {
 }
 
 beforeEach(async () => {
+  vi.mocked(getContainerStartedAtMs)
+    .mockReset()
+    .mockImplementation(() => Date.now());
   vi.mocked(isContainerRunning).mockReset().mockReturnValue(false);
   vi.mocked(killContainer).mockReset();
   vi.mocked(wakeContainer)
@@ -382,6 +387,51 @@ describe('host sweep outbound journal handling — runner edge cases', () => {
       expect(fs.existsSync(`${outboundDbPath(AG, SESS)}-journal`)).toBe(true);
     } finally {
       vi.mocked(isSessionRuntimeLive).mockImplementation((id: string) => vi.mocked(isContainerRunning)(id));
+    }
+  });
+});
+
+describe('absolute-ceiling kill logging', () => {
+  // The ceiling mostly reaps idle containers; only a kill that cuts off a
+  // claimed message is worth a warning.
+  beforeEach(() => {
+    vi.mocked(isContainerRunning).mockReturnValue(true);
+    vi.mocked(getContainerStartedAtMs).mockImplementation(() => Date.now() - 31 * 60 * 1000);
+  });
+
+  it('logs an idle reap at info', async () => {
+    const db = new Database(outboundDbPath(AG, SESS));
+    db.prepare('DELETE FROM processing_ack').run();
+    db.close();
+    const info = vi.spyOn(log, 'info');
+    const warn = vi.spyOn(log, 'warn');
+
+    try {
+      await runSweepTick();
+      expect(killContainer).toHaveBeenCalledWith(SESS, 'absolute-ceiling', expect.any(Function));
+      expect(info).toHaveBeenCalledWith(
+        'Stopping idle container past absolute ceiling',
+        expect.objectContaining({ sessionId: SESS }),
+      );
+      expect(warn).not.toHaveBeenCalledWith('Killing container past absolute ceiling', expect.anything());
+    } finally {
+      info.mockRestore();
+      warn.mockRestore();
+    }
+  });
+
+  it('keeps the warning when a message is in flight', async () => {
+    const warn = vi.spyOn(log, 'warn');
+
+    try {
+      await runSweepTick();
+      expect(killContainer).toHaveBeenCalledWith(SESS, 'absolute-ceiling', expect.any(Function));
+      expect(warn).toHaveBeenCalledWith(
+        'Killing container past absolute ceiling',
+        expect.objectContaining({ sessionId: SESS, claimsInFlight: 1 }),
+      );
+    } finally {
+      warn.mockRestore();
     }
   });
 });

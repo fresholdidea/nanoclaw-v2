@@ -77,7 +77,7 @@ Note the group ID (e.g. `ag-1776342942165-ptgddd`). Repeat Steps 3–5 for each 
 
 ## Step 3 — Mount rtk into the container config
 
-Mount the Linux binary read-only with the host-only `add-mount` verb. It is idempotent — re-running skips the entry if it is already present:
+Mount the Linux binary read-only with the host-only `add-mount` verb. Re-adding the same mount is safe. The command updates its access mode when needed:
 
 ```bash
 ncl groups config add-mount --id <group-id> \

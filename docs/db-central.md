@@ -191,9 +191,12 @@ CREATE TABLE pending_questions (
   thread_id      TEXT,
   title          TEXT NOT NULL,
   options_json   TEXT NOT NULL,
-  created_at     TEXT NOT NULL
+  created_at     TEXT NOT NULL,
+  question       TEXT NOT NULL DEFAULT ''        -- added by migration 026
 );
 ```
+
+`question` holds the card body so the answered card can keep it (`getAskQuestionRender`).
 
 ### 1.10 `agent_destinations`
 
@@ -449,8 +452,9 @@ Several early migrations were later renamed/retired and replaced by "module" fil
 | 23 | `approvals-instance` | `023-approvals-instance.ts` | `pending_approvals.instance` — adapter instance the approval card was delivered through |
 | 24 | `host-coordination` | `024-host-coordination.ts` | durable host-coordination state (schema only) |
 | 25 | `container-config-speed` | `025-container-config-speed.ts` | `container_configs.speed` — per-agent-group serving tier (NULL = install/provider default) |
+| 26 | `pending-question-body` | `026-pending-question-body.ts` | `pending_questions.question` — the card body, so an answered ask_user_question card keeps its question |
 
-Local (fork) migrations, registered after upstream's entries in `src/db/migrations/index.ts`. Their `version:` values collide with upstream files (20, 21, 24, 25), which is harmless: identity is the `name`, and `schema_version.version` is assigned at apply time. Never rename one — a new name re-runs its `ADD COLUMN` on the live DB and crash-loops `initDb`.
+Local (fork) migrations, registered after upstream's entries in `src/db/migrations/index.ts`. Their `version:` values collide with upstream files (20, 21, 24, 25, 26), which is harmless: identity is the `name`, and `schema_version.version` is assigned at apply time. Never rename one — a new name re-runs its `ADD COLUMN` on the live DB and crash-loops `initDb`.
 
 | version: | Name | File | What it does |
 |----------|------|------|--------------|
