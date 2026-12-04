@@ -1,0 +1,18 @@
+{
+  "name": "healthcheck",
+  "description": "Verify Colab ADC auth, runtime provisioning, hardware specs, CUDA visibility, and staged file I/O.",
+  "entry": "job.py",
+  "defaultAccelerator": "CPU",
+  "allowedAccelerators": ["CPU", "T4", "L4", "A100"],
+  "requiresFiles": false,
+  "maxFiles": 5,
+  "maxRuntimeSec": 300,
+  "idleTimeoutSec": 120,
+  "params": {
+    "note": {
+      "type": "string",
+      "maxLength": 200,
+      "description": "Optional note echoed back in the healthcheck summary."
+    }
+  }
+}

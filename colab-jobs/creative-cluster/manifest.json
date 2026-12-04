@@ -1,0 +1,83 @@
+{
+  "name": "creative-cluster",
+  "description": "Multimodal ad-creative embedding (CLIP/sentence-transformers on GPU with TF-IDF + visual descriptor fallback) and KMeans performance clustering.",
+  "entry": "job.py",
+  "requirements": "requirements.txt",
+  "defaultAccelerator": "T4",
+  "allowedAccelerators": ["CPU", "T4", "L4", "A100"],
+  "requiresFiles": true,
+  "maxFiles": 30,
+  "maxRuntimeSec": 1200,
+  "idleTimeoutSec": 300,
+  "params": {
+    "metrics_file": {
+      "type": "string",
+      "maxLength": 200,
+      "description": "Original filename of the metrics CSV/TSV/Parquet if multiple files are staged."
+    },
+    "ad_id_col": {
+      "type": "string",
+      "default": "ad_id",
+      "maxLength": 80
+    },
+    "name_col": {
+      "type": "string",
+      "default": "ad_name",
+      "maxLength": 80
+    },
+    "text_col": {
+      "type": "string",
+      "default": "ad_text",
+      "maxLength": 80
+    },
+    "image_col": {
+      "type": "string",
+      "default": "image_file",
+      "maxLength": 80
+    },
+    "spend_col": {
+      "type": "string",
+      "default": "spend",
+      "maxLength": 80
+    },
+    "impressions_col": {
+      "type": "string",
+      "default": "impressions",
+      "maxLength": 80
+    },
+    "clicks_col": {
+      "type": "string",
+      "default": "clicks",
+      "maxLength": 80
+    },
+    "conversions_col": {
+      "type": "string",
+      "default": "conversions",
+      "maxLength": 80
+    },
+    "min_spend": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "max": 10000000
+    },
+    "n_clusters": {
+      "type": "integer",
+      "default": 0,
+      "min": 0,
+      "max": 12,
+      "description": "0 chooses k automatically via silhouette score."
+    },
+    "embedding_backend": {
+      "type": "string",
+      "default": "auto",
+      "enum": ["auto", "clip", "text", "tfidf"],
+      "description": "Embedding backend; 'auto' uses open_clip/sentence-transformers if available, else tfidf+visual."
+    },
+    "client_label": {
+      "type": "string",
+      "default": "Client",
+      "maxLength": 100
+    }
+  }
+}
