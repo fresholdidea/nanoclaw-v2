@@ -53,7 +53,6 @@ blocked:      beacc1d7-1e82-468d-bf82-a465d2662026
 
 ### Projects
 ```
-Falcone Global:        1880ab14-f3af-4d30-a060-709a4d9a2b4c
 Meshberg Group:        d087734e-ed73-491c-a80c-d816f2ce25e6
 Cache Financials:      877420b6-203d-4526-b8f2-a27aa82c3e43
 BCG RISE:              6f2e9bb1-bcad-47a9-8378-38ff819bf2e0
@@ -69,7 +68,6 @@ _Ops:                  4447e987-b759-4db4-ba8c-6f3b581cf7b2
 
 ### Client Slug Mapping
 ```
-Falcone Global         → falcone-global
 Meshberg Group         → meshberg-group
 Cubby Storage          → cubby-storage
 Cache Financials       → cache-financials
