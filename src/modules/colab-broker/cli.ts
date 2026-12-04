@@ -225,6 +225,22 @@ export function parseLsOutput(stdout: string): string[] {
   return out;
 }
 
+const EXIT_SENTINEL_RE = /^__NCL_COLAB_EXIT__=(\d+)\r?$/gm;
+
+/** Extract `__NCL_COLAB_EXIT__=<code>` from job stdout and strip sentinel lines. */
+export function parseExitSentinel(stdout: string): { exitCode: number | null; cleanStdout: string } {
+  let exitCode: number | null = null;
+  for (const match of stdout.matchAll(EXIT_SENTINEL_RE)) {
+    exitCode = Number.parseInt(match[1], 10);
+  }
+  const cleanStdout = stdout
+    .split(/\r?\n/)
+    .filter((line) => !/^__NCL_COLAB_EXIT__=\d+$/.test(line.trim()))
+    .join('\n')
+    .trim();
+  return { exitCode, cleanStdout };
+}
+
 function buildCliCommand(cfg: ColabBrokerConfig, subArgs: string[]): { bin: string; args: string[] } {
   const globalArgs = ['--auth', 'adc', '--config', cfg.sessionsFile, ...subArgs];
   if (cfg.colabBin) {
@@ -478,14 +494,15 @@ export async function runColabJob(cfg: ColabBrokerConfig, opts: RunColabJobOptio
     const prep = await spawnColab(cfg, ['exec', '-s', sessionName, '--timeout', '60'], {
       cwd: opts.workDir,
       timeoutSec: Math.min(90, remainingSec(deadlineMs)),
-      stdin: "import os; os.makedirs('/content/in', exist_ok=True); os.makedirs('/content/out', exist_ok=True)\n",
+      stdin:
+        "import os; os.makedirs('/content/in', exist_ok=True); os.makedirs('/content/out', exist_ok=True); print('__NCL_PREP_OK__', flush=True)\n",
       signal: opts.signal,
     });
-    if (prep.code !== 0) {
+    if (prep.code !== 0 || !prep.stdout.includes('__NCL_PREP_OK__')) {
       throw new ColabError(formatFailure('colab exec (prepare dirs)', prep), false);
     }
 
-    // 3. Upload _params.json and staged files.
+    // 3. Upload _params.json, staged files, and the allowlisted entry script.
     const toUpload = ['_params.json', ...opts.stagedFiles.filter((f) => f !== '_params.json')];
     for (const fileName of toUpload) {
       checkDeadline(deadlineMs);
@@ -498,6 +515,19 @@ export async function runColabJob(cfg: ColabBrokerConfig, opts: RunColabJobOptio
       if (up.code !== 0) {
         throw new ColabError(formatFailure(`colab upload (${fileName})`, up), false);
       }
+    }
+    checkDeadline(deadlineMs);
+    const upEntry = await spawnColab(
+      cfg,
+      ['upload', '-s', sessionName, opts.jobDef.entryPath, 'content/_job_entry.py'],
+      {
+        cwd: opts.workDir,
+        timeoutSec: Math.min(180, remainingSec(deadlineMs)),
+        signal: opts.signal,
+      },
+    );
+    if (upEntry.code !== 0) {
+      throw new ColabError(formatFailure('colab upload (entry script)', upEntry), false);
     }
 
     // 4. Install job requirements if present.
@@ -513,8 +543,33 @@ export async function runColabJob(cfg: ColabBrokerConfig, opts: RunColabJobOptio
       }
     }
 
-    // 5. Execute the allowlisted Python entry file.
+    // 5. Execute the allowlisted entry script in a clean Python subprocess so
+    // ipykernel's own `-f kernel.json` argv never leaks into argparse and real
+    // non-zero exit codes / tracebacks are always surfaced back to the host.
     checkDeadline(deadlineMs);
+    const runnerPath = path.join(opts.workDir, '_runner_job.py');
+    fs.writeFileSync(
+      runnerPath,
+      [
+        'import subprocess, sys',
+        'proc = subprocess.Popen(',
+        '    [sys.executable, "-u", "/content/_job_entry.py"],',
+        '    stdout=subprocess.PIPE,',
+        '    stderr=subprocess.STDOUT,',
+        '    text=True,',
+        '    bufsize=1,',
+        ')',
+        'assert proc.stdout is not None',
+        'for line in proc.stdout:',
+        '    sys.stdout.write(line)',
+        '    sys.stdout.flush()',
+        'rc = proc.wait()',
+        'print(f"__NCL_COLAB_EXIT__={rc}", flush=True)',
+        '',
+      ].join('\n'),
+      { mode: 0o600 },
+    );
+
     const execRes = await spawnColab(
       cfg,
       [
@@ -530,7 +585,7 @@ export async function runColabJob(cfg: ColabBrokerConfig, opts: RunColabJobOptio
         '--env',
         'COLAB_JOB_PARAMS=/content/in/_params.json',
         '-f',
-        opts.jobDef.entryPath,
+        runnerPath,
       ],
       {
         cwd: opts.workDir,
@@ -538,10 +593,20 @@ export async function runColabJob(cfg: ColabBrokerConfig, opts: RunColabJobOptio
         signal: opts.signal,
       },
     );
-    execStdout = execRes.stdout;
+    const { exitCode, cleanStdout } = parseExitSentinel(execRes.stdout);
+    execStdout = cleanStdout;
     execStderr = execRes.stderr;
-    if (execRes.code !== 0) {
-      throw new ColabError(formatFailure('colab exec', execRes), false);
+    if (execRes.code !== 0 || exitCode === null || exitCode !== 0) {
+      const exitDetail = exitCode !== null && exitCode !== 0 ? `job exited ${exitCode}` : 'job exit sentinel missing';
+      const combined = [execRes.stderr, cleanStdout].filter(Boolean).join('\n') || exitDetail;
+      throw new ColabError(
+        formatFailure('colab exec', {
+          code: execRes.code,
+          stdout: '',
+          stderr: `${exitDetail}: ${combined}`,
+        }),
+        false,
+      );
     }
 
     // 6. List and download /content/out/* outputs (summary.md first).

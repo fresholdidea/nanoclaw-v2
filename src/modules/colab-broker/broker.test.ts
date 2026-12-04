@@ -86,7 +86,15 @@ const DEFAULT_SCRIPT = `
       touch "${h.root}/ran_new"
       echo "READY"
       ;;
-    exec|upload|install|stop)
+    exec)
+      if echo "$*" | grep -q "_runner_job\\.py"; then
+        echo "executed"
+        echo "__NCL_COLAB_EXIT__=0"
+      else
+        echo "__NCL_PREP_OK__"
+      fi
+      ;;
+    upload|install|stop)
       echo "executed"
       ;;
     sessions)
@@ -277,7 +285,14 @@ describe('handleColabRequest', () => {
       sub="$1"; shift
       case "$sub" in
         usage) echo "Current balance: 190.00 compute units" ;;
-        new|exec|upload|install|stop) echo "ok" ;;
+        new|upload|install|stop) echo "ok" ;;
+        exec)
+          if echo "$*" | grep -q "_runner_job\\.py"; then
+            echo "__NCL_COLAB_EXIT__=0"
+          else
+            echo "__NCL_PREP_OK__"
+          fi
+          ;;
         ls) echo "summary.md" ;;
         download) shift 2; printf "leak 1//0gSuperSecretRefreshTokenForColabTests123456\\n" > "$2" ;;
       esac

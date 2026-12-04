@@ -19,6 +19,7 @@ import {
   adcSecrets,
   ColabError,
   leaksSecret,
+  parseExitSentinel,
   parseLsOutput,
   parseSessionsOutput,
   parseUsageOutput,
@@ -86,7 +87,12 @@ beforeEach(() => {
         echo "[colab] Session READY."
         ;;
       exec)
-        echo "executed ok"
+        if echo "$*" | grep -q "_runner_job\\.py"; then
+          echo "executed ok"
+          echo "__NCL_COLAB_EXIT__=0"
+        else
+          echo "__NCL_PREP_OK__"
+        fi
         ;;
       upload|install)
         echo "[colab] ok"
@@ -140,6 +146,19 @@ describe('colab CLI parsers & ADC handling', () => {
       'summary.md',
       'chart.png',
     ]);
+
+    expect(parseExitSentinel('line 1\n__NCL_COLAB_EXIT__=0\n')).toEqual({
+      exitCode: 0,
+      cleanStdout: 'line 1',
+    });
+    expect(parseExitSentinel('oops\n__NCL_COLAB_EXIT__=2\n')).toEqual({
+      exitCode: 2,
+      cleanStdout: 'oops',
+    });
+    expect(parseExitSentinel('Traceback\n')).toEqual({
+      exitCode: null,
+      cleanStdout: 'Traceback',
+    });
   });
 
   it('copies ADC securely and detects leaked secret substrings', () => {
@@ -187,11 +206,14 @@ describe('runColabJob & sweepOrphanSessions', () => {
     expect(res.files.map((f) => f.name)).toEqual(['summary.md', 'plot.png']);
     expect(res.files[1].mimeType).toBe('image/png');
     expect(res.summaryMd).toContain('Good lift');
+    expect(res.stdout).toBe('executed ok');
 
     const calls = fs.readFileSync(logFile, 'utf-8');
     expect(calls).toContain(
       `--auth adc --config ${cfg.sessionsFile} new -s ${SESSION_PREFIX}col-abc123 --gpu T4 --high-mem`,
     );
+    expect(calls).toContain('upload -s ncl-cb-col-abc123');
+    expect(calls).toContain('content/_job_entry.py');
     expect(calls).toContain('install -s ncl-cb-col-abc123 -r');
     expect(calls).toContain('stop -s ncl-cb-col-abc123');
   });
@@ -209,12 +231,14 @@ describe('runColabJob & sweepOrphanSessions', () => {
         usage) echo "Current balance: 150.00 compute units" ;;
         new) echo "READY" ;;
         exec)
-          if echo "$*" | grep -q "job\\.py"; then
+          if echo "$*" | grep -q "_runner_job\\.py"; then
             echo "boom in kernel" >&2
             exit 1
+          else
+            echo "__NCL_PREP_OK__"
           fi
           ;;
-        install|stop) echo "ok" ;;
+        upload|install|stop) echo "ok" ;;
       esac
     `);
     const cfg = loadColabConfig({
@@ -236,6 +260,51 @@ describe('runColabJob & sweepOrphanSessions', () => {
 
     const calls = fs.readFileSync(logFile, 'utf-8');
     expect(calls).toContain('stop -s ncl-cb-col-fail1');
+  });
+
+  it('fails loudly and stops VM when colab exec exits 0 with non-zero kernel sentinel or missing sentinel', async () => {
+    const workDir = path.join(h.root, 'work-sentinel');
+    fs.mkdirSync(path.join(workDir, 'in'), { recursive: true });
+    fs.writeFileSync(path.join(workDir, 'in', '_params.json'), '{}');
+
+    const silentFailBin = writeFakeColab(`
+      echo "CMD:$*" >> "${logFile}"
+      shift 4
+      sub="$1"; shift
+      case "$sub" in
+        usage) echo "Current balance: 150.00 compute units" ;;
+        new) echo "READY" ;;
+        exec)
+          if echo "$*" | grep -q "_runner_job\\.py"; then
+            echo "argparse error"
+            echo "__NCL_COLAB_EXIT__=2"
+            exit 0
+          else
+            echo "__NCL_PREP_OK__"
+          fi
+          ;;
+        upload|install|stop) echo "ok" ;;
+      esac
+    `);
+    const cfg = loadColabConfig({
+      COLAB_BROKER_COLAB_BIN: silentFailBin,
+      COLAB_BROKER_SOURCE_ADC: path.join(h.root, 'adc-src.json'),
+      COLAB_BROKER_JOBS_DIR: path.join(h.root, 'jobs'),
+    });
+
+    await expect(
+      runColabJob(cfg, {
+        jobId: 'col-sent1',
+        jobDef: loadJob(cfg.jobsDir, 'demo'),
+        accelerator: 'CPU',
+        highMem: false,
+        workDir,
+        stagedFiles: [],
+      }),
+    ).rejects.toThrow(/job exited 2/);
+
+    const calls = fs.readFileSync(logFile, 'utf-8');
+    expect(calls).toContain('stop -s ncl-cb-col-sent1');
   });
 
   it('refuses before allocating VM when balance is below safety floor', async () => {

@@ -29,7 +29,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--in-dir", default=os.environ.get("COLAB_JOB_IN", "/content/in"))
     ap.add_argument("--out-dir", default=os.environ.get("COLAB_JOB_OUT", "/content/out"))
     ap.add_argument("--params-file", default=os.environ.get("COLAB_JOB_PARAMS", ""))
-    return ap.parse_args(argv)
+    return ap.parse_known_args(argv)[0]
 
 
 def load_params(in_dir: Path, params_file: str) -> tuple[dict[str, object], list[dict[str, object]]]:
