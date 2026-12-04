@@ -44,7 +44,8 @@ const EXPECTED: Record<
   cli: { groupMode: 'pattern', groupThreads: false, mentions: 'never' },
   discord: { groupMode: 'mention-sticky', groupThreads: true, mentions: 'platform' },
   slack: { groupMode: 'mention-sticky', groupThreads: true, mentions: 'platform' },
-  telegram: { groupMode: 'mention', groupThreads: false, mentions: 'platform' },
+  // Fork: Telegram keeps forum-topic threads (see telegram.ts).
+  telegram: { groupMode: 'mention', groupThreads: true, mentions: 'platform' },
   github: { groupMode: 'mention', groupThreads: true, mentions: 'platform' },
   linear: { groupMode: 'pattern', groupThreads: true, mentions: 'never' },
   gchat: { groupMode: 'mention', groupThreads: true, mentions: 'platform' },
