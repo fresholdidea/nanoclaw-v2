@@ -1,3 +1,15 @@
+# Refuse to commit env files that hold values. Beluga worktrees can arrive
+# with a filled-in .env.example (a copy of an old .env), and "commit all"
+# would publish every key in it.
+env_staged=$(git diff --cached --name-only --diff-filter=ACM | grep -E '(^|/)\.env($|\.)' || true)
+for f in $env_staged; do
+  if [ "$(basename "$f")" = ".env" ] || git show ":$f" | grep -qE '^[[:space:]]*(export[[:space:]]+)?[A-Za-z_][A-Za-z0-9_]*=[^[:space:]#]'; then
+    echo "pre-commit: refusing to commit $f: it holds values, which may be secrets." >&2
+    echo "  Unstage it with: git restore --staged $f   (reset it with: git checkout -- $f)" >&2
+    exit 1
+  fi
+done
+
 staged=$(git diff --cached --name-only --diff-filter=ACM -- 'src/**/*.ts')
 pnpm run format:fix
 if [ -n "$staged" ]; then

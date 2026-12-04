@@ -1,0 +1,70 @@
+{
+  "name": "causal-impact",
+  "description": "Bayesian structural time-series causal impact around a dated event, plus Hill saturation response curves and constrained budget reallocation when multi-channel spend data is included.",
+  "entry": "job.py",
+  "requirements": "requirements.txt",
+  "defaultAccelerator": "CPU",
+  "allowedAccelerators": ["CPU", "T4", "L4"],
+  "requiresFiles": true,
+  "maxFiles": 4,
+  "maxRuntimeSec": 900,
+  "idleTimeoutSec": 300,
+  "params": {
+    "date_col": {
+      "type": "string",
+      "default": "date",
+      "maxLength": 80,
+      "description": "Date column name (YYYY-MM-DD)."
+    },
+    "kpi_col": {
+      "type": "string",
+      "default": "conversions",
+      "maxLength": 80,
+      "description": "Target outcome/KPI column name."
+    },
+    "event_date": {
+      "type": "string",
+      "required": true,
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "description": "Intervention date (YYYY-MM-DD); dates >= event_date are post-period."
+    },
+    "spend_col": {
+      "type": "string",
+      "default": "spend",
+      "maxLength": 80,
+      "description": "Spend column name (used for optional multi-channel response curves)."
+    },
+    "channel_col": {
+      "type": "string",
+      "default": "channel",
+      "maxLength": 80,
+      "description": "Channel/platform column name (used for optional multi-channel response curves)."
+    },
+    "control_cols": {
+      "type": "string[]",
+      "default": [],
+      "maxItems": 20,
+      "maxLength": 80,
+      "description": "Optional exogenous control column names."
+    },
+    "client_label": {
+      "type": "string",
+      "default": "Client",
+      "maxLength": 100,
+      "description": "Display label for charts and Markdown summary."
+    },
+    "bootstrap_draws": {
+      "type": "integer",
+      "default": 500,
+      "min": 100,
+      "max": 2000,
+      "description": "Number of posterior/bootstrap counterfactual simulations."
+    },
+    "reallocation_budget": {
+      "type": "number",
+      "min": 0,
+      "max": 100000000,
+      "description": "Optional target weekly budget for channel reallocation (defaults to recent 4-week total)."
+    }
+  }
+}
