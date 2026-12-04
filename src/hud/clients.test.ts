@@ -59,7 +59,10 @@ function fakePlane(data: Record<string, PlaneWorkItem[]>, calls: unknown[] = [])
     },
     patch: async (p, id, body) => {
       calls.push({ p, id, body });
-      return Object.assign(data[p].find((w) => w.id === id)!, body);
+      return Object.assign(
+        data[p].find((w) => w.id === id)!,
+        body,
+      );
     },
   };
 }

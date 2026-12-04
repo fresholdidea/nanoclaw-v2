@@ -239,7 +239,7 @@ export function snapshotFile(file: ResolvedFile, dst: AnchoredDir, dstName: stri
         while ((read = fs.readSync(srcFd, buffer, 0, buffer.length, null)) > 0) {
           total += read;
           if (total > limitBytes) throw new BrokerError(`${file.containerPath} grew past the size limit while copying`);
-          for (let written = 0; written < read; ) {
+          for (let written = 0; written < read;) {
             written += fs.writeSync(dstFd, buffer, written, read - written);
           }
         }

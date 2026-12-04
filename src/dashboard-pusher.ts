@@ -372,8 +372,7 @@ function readOutboundStats(dbPath: string, cutoff: string): OutboundFileStats | 
   try {
     db = new Database(dbPath, { readonly: true });
     const last = db.prepare('SELECT MAX(timestamp) AS last_at FROM messages_out').get() as
-      | { last_at: string | null }
-      | undefined;
+      { last_at: string | null } | undefined;
     const rows = db
       .prepare(
         `SELECT timestamp AS ts, platform_id AS "to" FROM messages_out
